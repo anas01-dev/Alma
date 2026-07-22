@@ -9,6 +9,7 @@
   --primary-foreground: #faf7f2;
   --accent: #c97b5a;
   --accent-foreground: #ffffff;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -25,16 +26,112 @@ img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; border: none; background: none; }
 
+/* Accessibility: visible focus ring everywhere, keyboard-only */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .serif { font-family: 'Cormorant Garamond', serif; font-weight: 400; }
 .container { max-width: 1200px; margin: 0 auto; padding: 0 1.5rem; }
 @media (min-width: 1024px) { .container { padding: 0 3rem; } }
 
-/* Nav */
-.nav-wrap { position: absolute; inset: 0 0 auto 0; z-index: 20; }
+/* ---------- Keyframes ---------- */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+/* Scroll-reveal utility: add data-reveal to any element, toggle .is-visible via JS (see interactions.js) */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.8s var(--ease), transform 0.8s var(--ease);
+}
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+[data-reveal="fade"] { transform: none; }
+[data-reveal].is-visible[data-reveal="fade"] { transform: none; }
+
+/* stagger children of a reveal group: [data-reveal-group] > * */
+[data-reveal-group] > * {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
+}
+[data-reveal-group].is-visible > * { opacity: 1; transform: translateY(0); }
+[data-reveal-group].is-visible > *:nth-child(1) { transition-delay: 0.05s; }
+[data-reveal-group].is-visible > *:nth-child(2) { transition-delay: 0.15s; }
+[data-reveal-group].is-visible > *:nth-child(3) { transition-delay: 0.25s; }
+[data-reveal-group].is-visible > *:nth-child(4) { transition-delay: 0.35s; }
+
+/* ---------- Nav ---------- */
+/* FIX: nav was position:absolute with no scroll state, so it vanished under content
+   and had no solid background once past the hero. Now sticky + toggles .scrolled. */
+.nav-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: transparent;
+  transition: background 0.4s var(--ease), box-shadow 0.4s var(--ease);
+}
+.nav-wrap.scrolled {
+  background: rgba(250, 247, 242, 0.9);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 0 var(--border);
+}
 .nav { display: flex; align-items: center; justify-content: space-between; padding: 1.5rem 0; }
-.nav .logo { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; color: var(--background); letter-spacing: 0.04em; }
+.nav .logo {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.5rem;
+  color: var(--background);
+  letter-spacing: 0.04em;
+  transition: color 0.4s var(--ease);
+}
+.nav-wrap.scrolled .logo,
+.nav-wrap.scrolled ul { color: var(--foreground); }
 .nav ul { display: none; gap: 2.5rem; list-style: none; font-size: 0.875rem; color: rgba(250,247,242,0.9); }
+.nav ul li a {
+  position: relative;
+  padding-bottom: 2px;
+}
+/* FIX: nav links had no active/hover indicator beyond a color flick */
+.nav ul li a::after {
+  content: '';
+  position: absolute;
+  left: 0; bottom: 0;
+  width: 0; height: 1px;
+  background: currentColor;
+  transition: width 0.3s var(--ease);
+}
+.nav ul li a:hover::after { width: 100%; }
 .nav ul a:hover { color: var(--background); }
+.nav-wrap.scrolled ul a:hover { color: var(--primary); }
 .nav .btn-outline {
   border: 1px solid rgba(250,247,242,0.4);
   color: var(--background);
@@ -43,35 +140,58 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.2em;
-  transition: 0.2s;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease);
 }
+.nav-wrap.scrolled .btn-outline { border-color: var(--border); color: var(--foreground); }
 .nav .btn-outline:hover { background: var(--background); color: var(--foreground); }
+.nav-wrap.scrolled .btn-outline:hover { background: var(--foreground); color: var(--background); }
 @media (min-width: 768px) { .nav ul { display: flex; } }
 
-/* Hero */
+/* ---------- Hero ---------- */
 .hero { position: relative; height: 100svh; min-height: 640px; overflow: hidden; }
 .hero img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  opacity: 0; transition: opacity 1s ease;
+  /* FIX: image defaulted to opacity 0 and stayed invisible if the .loaded class
+     was never added (JS failure/slow decode). Now visible by default; JS only
+     adds a nicer cross-fade when it can. */
+  opacity: 1;
+  transform: scale(1.08);
+  transition: opacity 1.2s ease, transform 8s var(--ease);
 }
-.hero img.loaded { opacity: 1; }
+.hero img.loading { opacity: 0; }
+.hero img.loaded { opacity: 1; transform: scale(1); }
 .hero .overlay {
   position: absolute; inset: 0;
   background: linear-gradient(to bottom, rgba(74,93,74,0.4), rgba(74,93,74,0.2) 50%, rgba(74,93,74,0.6));
 }
 .hero .content { position: relative; z-index: 10; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 5rem; }
-.hero .eyebrow { color: rgba(250,247,242,0.8); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.4em; margin-bottom: 1.5rem; }
-.hero h1 { font-family: 'Cormorant Garamond', serif; color: var(--background); font-size: clamp(2.75rem, 6vw, 4.5rem); line-height: 1.05; font-weight: 400; }
+.hero .eyebrow {
+  color: rgba(250,247,242,0.8); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.4em; margin-bottom: 1.5rem;
+  opacity: 0; animation: fadeUp 0.9s var(--ease) 0.2s forwards;
+}
+.hero h1 {
+  font-family: 'Cormorant Garamond', serif; color: var(--background); font-size: clamp(2.75rem, 6vw, 4.5rem); line-height: 1.05; font-weight: 400;
+  opacity: 0; animation: fadeUp 1s var(--ease) 0.4s forwards;
+}
 .hero h1 em { font-style: italic; font-weight: 300; }
-.hero p { color: rgba(250,247,242,0.85); max-width: 36rem; margin-top: 2rem; }
-.hero .ctas { margin-top: 2.5rem; display: flex; flex-wrap: wrap; gap: 1rem; }
+.hero p {
+  color: rgba(250,247,242,0.85); max-width: 36rem; margin-top: 2rem;
+  opacity: 0; animation: fadeUp 1s var(--ease) 0.6s forwards;
+}
+.hero .ctas {
+  margin-top: 2.5rem; display: flex; flex-wrap: wrap; gap: 1rem;
+  opacity: 0; animation: fadeUp 1s var(--ease) 0.8s forwards;
+}
 .btn {
   display: inline-block; border-radius: 999px; padding: 0.9rem 1.75rem;
   font-size: 0.7rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em;
-  transition: 0.2s;
+  transition: background 0.25s var(--ease), color 0.25s var(--ease), transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
 }
+/* FIX: buttons had no interactive "press/lift" feedback beyond a color swap */
+.btn:hover { transform: translateY(-2px); }
+.btn:active { transform: translateY(0); }
 .btn-primary { background: var(--background); color: var(--foreground); }
-.btn-primary:hover { background: var(--accent); color: var(--accent-foreground); }
+.btn-primary:hover { background: var(--accent); color: var(--accent-foreground); box-shadow: 0 8px 20px -8px rgba(201,123,90,0.6); }
 .btn-ghost { border: 1px solid rgba(250,247,242,0.6); color: var(--background); }
 .btn-ghost:hover { background: rgba(250,247,242,0.1); }
 .btn-dark { background: var(--foreground); color: var(--background); }
@@ -86,7 +206,10 @@ h2 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: clam
 @media (min-width: 1024px) { .about-grid { grid-template-columns: 5fr 7fr; gap: 5rem; } }
 .about p { font-size: 1.125rem; color: var(--muted-foreground); margin-bottom: 1.5rem; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; border-top: 1px solid var(--border); padding-top: 2.5rem; margin-top: 3rem; }
-.stat .n { font-family: 'Cormorant Garamond', serif; font-size: 1.875rem; color: var(--primary); }
+.stat .n {
+  font-family: 'Cormorant Garamond', serif; font-size: 1.875rem; color: var(--primary);
+  display: inline-block;
+}
 .stat .l { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); margin-top: 0.5rem; }
 
 .classes-wrap { background: rgba(241,236,228,0.5); }
@@ -94,22 +217,43 @@ h2 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: clam
 .classes-head p { color: var(--muted-foreground); max-width: 28rem; }
 .classes-grid { display: grid; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 1.5rem; overflow: hidden; }
 @media (min-width: 768px) { .classes-grid { grid-template-columns: 1fr 1fr; } }
-.class-card { background: var(--card); padding: 2.5rem; transition: background 0.2s; }
+.class-card {
+  background: var(--card); padding: 2.5rem;
+  transition: background 0.3s var(--ease), transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+  position: relative; z-index: 1;
+}
 @media (min-width: 1024px) { .class-card { padding: 3.5rem; } }
-.class-card:hover { background: var(--background); }
+/* FIX: hover only swapped background flat; card now lifts slightly for real feedback */
+.class-card:hover {
+  background: var(--background);
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px -20px rgba(43,42,38,0.15);
+  z-index: 2;
+}
 .class-meta { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.7rem; color: var(--muted-foreground); }
 .class-meta .dur { text-transform: uppercase; letter-spacing: 0.08em; }
 .class-card h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.875rem; font-weight: 400; margin-top: 2rem; }
 .class-card .desc { font-size: 0.875rem; color: var(--muted-foreground); margin-top: 1rem; max-width: 22rem; }
-.class-card .reserve { display: inline-flex; align-items: center; gap: 0.75rem; margin-top: 2.5rem; font-size: 0.7rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em; color: var(--primary); transition: gap 0.2s; }
-.class-card .reserve:hover { gap: 1rem; }
+.class-card .reserve {
+  display: inline-flex; align-items: center; gap: 0.75rem; margin-top: 2.5rem;
+  font-size: 0.7rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em; color: var(--primary);
+  transition: gap 0.25s var(--ease);
+}
+.class-card .reserve svg { transition: transform 0.25s var(--ease); }
+.class-card .reserve:hover { gap: 1.1rem; }
+.class-card .reserve:hover svg { transform: translateX(3px); }
 
 .book-grid { display: grid; gap: 4rem; }
 @media (min-width: 1024px) { .book-grid { grid-template-columns: 1fr 1fr; gap: 6rem; } }
 .book-info p { color: var(--muted-foreground); margin-top: 1.5rem; max-width: 28rem; }
 .book-features { margin-top: 3rem; border-top: 1px solid var(--border); padding-top: 2.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
 .feature { display: flex; gap: 1rem; align-items: flex-start; }
-.feature .icon { width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: 999px; background: rgba(74,93,74,0.1); color: var(--primary); display: flex; align-items: center; justify-content: center; }
+.feature .icon {
+  width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: 999px; background: rgba(74,93,74,0.1); color: var(--primary);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.3s var(--ease), background 0.3s var(--ease);
+}
+.feature:hover .icon { transform: scale(1.1); background: rgba(74,93,74,0.18); }
 .feature .t { font-size: 0.875rem; font-weight: 500; }
 .feature .s { font-size: 0.875rem; color: var(--muted-foreground); }
 
@@ -121,23 +265,39 @@ h2 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: clam
   width: 100%; padding: 0.75rem 1rem; border-radius: 0.75rem;
   border: 1px solid var(--border); background: var(--background);
   font-family: inherit; font-size: 0.875rem; font-weight: 300; color: var(--foreground);
-  outline: none; transition: 0.15s;
+  outline: none; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
-.field input:focus, .field select:focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.field input:focus, .field select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(74,93,74,0.15); }
+/* FIX: two-column field row never collapsed on small screens, causing cramped
+   inputs on phones. Now stacks under 640px. */
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.submit { width: 100%; background: var(--foreground); color: var(--background); padding: 1rem; border-radius: 999px; font-size: 0.7rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em; transition: 0.2s; }
-.submit:hover { background: var(--primary); }
+@media (max-width: 640px) { .field-row { grid-template-columns: 1fr; } }
+.submit {
+  width: 100%; background: var(--foreground); color: var(--background); padding: 1rem; border-radius: 999px;
+  font-size: 0.7rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em;
+  transition: background 0.25s var(--ease), transform 0.2s var(--ease);
+}
+.submit:hover { background: var(--primary); transform: translateY(-1px); }
+.submit:active { transform: translateY(0); }
+/* FIX: no loading feedback existed for async submits */
+.submit[data-loading] { opacity: 0.7; pointer-events: none; }
 .form-note { text-align: center; font-size: 0.75rem; color: var(--muted-foreground); margin-top: 1rem; }
-.success { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 2rem 0; }
-.success .icon { width: 4rem; height: 4rem; border-radius: 999px; background: rgba(74,93,74,0.1); color: var(--primary); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem; }
+.success { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 2rem 0; animation: scaleIn 0.4s var(--ease); }
+.success .icon { width: 4rem; height: 4rem; border-radius: 999px; background: rgba(74,93,74,0.1); color: var(--primary); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem; animation: float 3s ease-in-out infinite; }
 .success h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; }
 .success p { font-size: 0.875rem; color: var(--muted-foreground); margin-top: 0.75rem; max-width: 22rem; }
-.success button { margin-top: 2rem; border: 1px solid var(--border); padding: 0.6rem 1.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em; transition: 0.2s; }
+.success button { margin-top: 2rem; border: 1px solid var(--border); padding: 0.6rem 1.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em; transition: 0.2s var(--ease); }
 .success button:hover { background: var(--foreground); color: var(--background); }
 
 .gallery { display: grid; gap: 1.5rem; }
 @media (min-width: 768px) { .gallery { grid-template-columns: 7fr 5fr; gap: 2rem; } }
-.gallery img { border-radius: 1rem; width: 100%; object-fit: cover; }
+.gallery figure { overflow: hidden; border-radius: 1rem; }
+.gallery img {
+  border-radius: 1rem; width: 100%; height: 100%; object-fit: cover;
+  transition: transform 0.6s var(--ease);
+}
+/* FIX: gallery images were static; adding a subtle zoom on hover for a "living" feel */
+.gallery figure:hover img { transform: scale(1.06); }
 .gallery .col { display: flex; flex-direction: column; gap: 1.5rem; }
 @media (min-width: 768px) { .gallery .col { gap: 2rem; } }
 .gallery .a { aspect-ratio: 4/5; }
@@ -157,6 +317,7 @@ h2 { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: clam
 @media (min-width: 640px) { .row { flex-direction: row; gap: 3rem; } }
 .row dt { width: 8rem; flex-shrink: 0; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.2em; color: var(--muted-foreground); }
 .row dd { font-family: 'Cormorant Garamond', serif; font-size: 1.25rem; }
+.row dd a { transition: color 0.2s var(--ease); }
 .row dd a:hover { color: var(--primary); }
 .visit .btn { margin-top: 3rem; }
 .map { border: 1px solid var(--border); border-radius: 1rem; overflow: hidden; }
